@@ -1,0 +1,248 @@
+﻿INT1405 Distributed Systems | Lecture 06: Quorum-Based Key-Value Store
+Student: Nguyen Quoc Duong (N23DCCN150) | PTITHCM
+
+======================================================================================
+  PART 1: GIFFORD QUORUM INEQUALITY VALIDATION (NR + NW > N and NW > N/2)
+======================================================================================
+
+Loaded 12 configurations from quorum_configs.json:
+
+Config                   N NR NW  R+W>N  W>N/2  R-W W-W  FT(R/W) Status  Profile
+--------------------------------------------------------------------------------
+balanced_3               3  2  2  PASS   PASS     1   1  1/1     VALID   Balanced
+balanced_5               5  3  3  PASS   PASS     1   1  2/2     VALID   Balanced
+read_heavy_5             5  2  4  PASS   PASS     1   3  3/1     VALID   Read-Heavy
+rowa_5                   5  1  5  PASS   PASS     1   5  4/0     VALID   ROWA (Extreme Read-Heavy)
+write_favored_5          5  4  3  PASS   PASS     2   1  1/2     VALID   Write-Favored
+write_favored_7          7  5  4  PASS   PASS     2   1  2/3     VALID   Write-Favored
+strict_all_5             5  5  5  PASS   PASS     5   5  0/0     VALID   Strict All (R=W=N)
+invalid_stale_5          5  2  2  FAIL   FAIL     0   0  3/3     INVALID Invalid
+invalid_rw_only_5        5  2  3  FAIL   PASS     0   1  3/2     INVALID Invalid
+invalid_even_boundary_4  4  3  2  PASS   FAIL     1   0  1/2     INVALID Invalid
+invalid_write_heavy_5    5  4  2  PASS   FAIL     1   0  1/3     INVALID Invalid
+invalid_extreme_write_5  5  5  1  PASS   FAIL     1   0  0/4     INVALID Invalid
+
+--- Exhaustive Proof Highlights (Valid vs Boundary-Invalid) --------------------------
+
+Config 'balanced_5': N=5, NR=3, NW=3  =>  [VALID] (Balanced)
+  Note     : Balanced majority quorum
+  Rule 1   : [PASS] NR + NW > N   (3 + 3 = 6 vs 5)  | min R-W overlap = 1
+  Rule 2   : [PASS] NW > N / 2    (3 vs 2.5, 2*NW=6 vs 5)  | min W-W overlap = 1
+  FaultTol : Read crashes <= 2, Write crashes <= 2, Both <= 2
+  Proof    : Checked 100 (R,W) pairs [ALL intersect], 45 (W1,W2) pairs [ALL intersect]
+
+Config 'read_heavy_5': N=5, NR=2, NW=4  =>  [VALID] (Read-Heavy)
+  Note     : Read-heavy quorum
+  Rule 1   : [PASS] NR + NW > N   (2 + 4 = 6 vs 5)  | min R-W overlap = 1
+  Rule 2   : [PASS] NW > N / 2    (4 vs 2.5, 2*NW=8 vs 5)  | min W-W overlap = 3
+  FaultTol : Read crashes <= 3, Write crashes <= 1, Both <= 1
+  Proof    : Checked 50 (R,W) pairs [ALL intersect], 10 (W1,W2) pairs [ALL intersect]
+
+Config 'even_boundary_4': N=4, NR=3, NW=2  =>  [INVALID] (Invalid)
+  Note     : NR+NW>4 passes, NW=2 NOT > 2
+  Rule 1   : [PASS] NR + NW > N   (3 + 2 = 5 vs 4)  | min R-W overlap = 1
+  Rule 2   : [FAIL] NW > N / 2    (2 vs 2, 2*NW=4 vs 4)  | min W-W overlap = 0
+  FaultTol : Read crashes <= 1, Write crashes <= 2, Both <= 1
+  Violation: Rule 2 violated: NW = 2 is NOT > N/2 (2) [2*NW = 4 <= N (4)]. Write quorums may be disjoint (write-write conflict / split-brain risk).
+  Proof    : Checked 24 (R,W) pairs [ALL intersect], 5 (W1,W2) pairs [DISJOINT FOUND]
+             W-W witness disjoint pair: W1={R1,R2} vs W2={R3,R4}
+
+Config 'both_invalid_5': N=5, NR=2, NW=2  =>  [INVALID] (Invalid)
+  Note     : Fails both overlap inequalities
+  Rule 1   : [FAIL] NR + NW > N   (2 + 2 = 4 vs 5)  | min R-W overlap = 0
+  Rule 2   : [FAIL] NW > N / 2    (2 vs 2.5, 2*NW=4 vs 5)  | min W-W overlap = 0
+  FaultTol : Read crashes <= 3, Write crashes <= 3, Both <= 3
+  Violation: Rule 1 violated: NR + NW = 2 + 2 = 4 <= N (5). Read and write quorums may be disjoint (stale-read risk).
+  Violation: Rule 2 violated: NW = 2 is NOT > N/2 (2.5) [2*NW = 4 <= N (5)]. Write quorums may be disjoint (write-write conflict / split-brain risk).
+  Proof    : Checked 8 (R,W) pairs [DISJOINT FOUND], 7 (W1,W2) pairs [DISJOINT FOUND]
+             R-W witness disjoint pair: R={R1,R2} vs W={R3,R4}
+             W-W witness disjoint pair: W1={R1,R2} vs W2={R3,R4}
+
+--- General Weighted Voting Check (Gifford 1979 Bonus) -------------------------------
+  Weights=[2, 2, 1, 1, 1] (V=7), VR=3, VW=5 => valid=True (R-W overlap=1, W-W overlap=3)
+  Weights=[2, 2, 1, 1, 1] (V=7), VR=4, VW=3 => valid=False (R+W>V: False, 2*VW>V: False)
+
+Quorum Validity Matrix for N=5  (rows=NR, cols=NW; valid if R+W>5 and NW>2.5)
+--------------------------------------------------------------
+NR\NW |    1     |    2     |    3     |    4     |    5     |
+--------------------------------------------------------------
+    1 |  X:BOTH  |  X:BOTH  |  X:R+W   |  X:R+W   |    OK    |
+    2 |  X:BOTH  |  X:BOTH  |  X:R+W   |    OK    |    OK    |
+    3 |  X:BOTH  |  X:BOTH  |    OK    |    OK    |    OK    |
+    4 |  X:BOTH  | X:W>N/2  |    OK    |    OK    |    OK    |
+    5 | X:W>N/2  | X:W>N/2  |    OK    |    OK    |    OK    |
+--------------------------------------------------------------
+Legend: OK = valid (12/25) | X:R+W = fails NR+NW>N | X:W>N/2 = fails NW>N/2 | X:BOTH = fails both
+
+======================================================================================
+  PART 2: VALID READ/WRITE CONFIGURATION TRACES
+======================================================================================
+
+--- Scenario 1: Balanced Majority (N=5, NR=3, NW=3) + Read Repair --------------------
+[WRITE]   OK     key='user:1' val='Alice' -> v1 (C1) | W=['R1', 'R2', 'R3'] (3/5) | seen=[R1:v0, R2:v0, R3:v0]
+[WRITE]   OK     key='user:1' val='Bob' -> v2 (C2) | W=['R3', 'R4', 'R5'] (3/5) | seen=[R3:v1, R4:v0, R5:v0] | W-W overlap=['R3']
+[READ]    OK     key='user:1' -> 'Bob' (v2) (C3) | R=['R1', 'R2', 'R4'] (3/5) | seen=[R1:Alice@v1, R2:Alice@v1, R4:Bob@v2] | R-W overlap=['R4']
+[REPAIR]  Read-repair propagated 'Bob' (v2) to ['R1', 'R2']
+
+  Replica state after Read Repair:
+  ---------------------------------------
+  Node  Status     | user:1             |
+  ---------------------------------------
+  R1    UP         | Bob@v2(C2)         |
+  R2    UP         | Bob@v2(C2)         |
+  R3    UP         | Bob@v2(C2)         |
+  R4    UP         | Bob@v2(C2)         |
+  R5    UP         | Bob@v2(C2)         |
+  ---------------------------------------
+
+--- Scenario 2: Read-Heavy (N=5, NR=2, NW=4) vs ROWA (N=5, NR=1, NW=5) ---------------
+[WRITE]   OK     key='cfg:mode' val='v1-alpha' -> v1 (C1) | W=['R1', 'R2', 'R3', 'R4'] (4/5) | seen=[R1:v0, R2:v0, R3:v0, R4:v0]
+[WRITE]   OK     key='cfg:mode' val='v2-prod' -> v2 (C2) | W=['R2', 'R3', 'R4', 'R5'] (4/5) | seen=[R2:v1, R3:v1, R4:v1, R5:v0] | W-W overlap=['R2', 'R3', 'R4']
+[READ]    OK     key='cfg:mode' -> 'v2-prod' (v2) (C3) | R=['R1', 'R5'] (2/5) | seen=[R1:v1-alpha@v1, R5:v2-prod@v2] | R-W overlap=['R5']
+[REPAIR]  Read-repair propagated 'v2-prod' (v2) to ['R1']
+  ---------------------------------------
+  Node  Status     | cfg:mode           |
+  ---------------------------------------
+  R1    UP         | v2-prod@v2(C2)     |
+  R2    UP         | v2-prod@v2(C2)     |
+  R3    UP         | v2-prod@v2(C2)     |
+  R4    UP         | v2-prod@v2(C2)     |
+  R5    UP         | v2-prod@v2(C2)     |
+  ---------------------------------------
+
+[WRITE]   OK     key='price:sku1' val='100k' -> v1 (C1) | W=['R1', 'R2', 'R3', 'R4', 'R5'] (5/5) | seen=[R1:v0, R2:v0, R3:v0, R4:v0, R5:v0]
+[READ]    OK     key='price:sku1' -> '100k' (v1) (C2) | R=['R5'] (1/5) | seen=[R5:100k@v1] | R-W overlap=['R5']
+  Observation: ROWA reads ANY 1 node (min latency), writes ALL 5 nodes.
+
+--- Scenario 3: Write-Heavy (Invalid NW<=N/2) vs Valid Write-Favored -----------------
+  [REJECTED] Strict store refused unsafe write-heavy config:
+    Config 'unsafe_write_heavy_5': N=5, NR=4, NW=2  =>  [INVALID] (Invalid)
+      Rule 1   : [PASS] NR + NW > N   (4 + 2 = 6 vs 5)  | min R-W overlap = 1
+      Rule 2   : [FAIL] NW > N / 2    (2 vs 2.5, 2*NW=4 vs 5)  | min W-W overlap = 0
+      FaultTol : Read crashes <= 1, Write crashes <= 3, Both <= 1
+      Violation: Rule 2 violated: NW = 2 is NOT > N/2 (2.5) [2*NW = 4 <= N (5)]. Write quorums may be disjoint (write-write conflict / split-brain risk).
+      Proof    : Checked 50 (R,W) pairs [ALL intersect], 7 (W1,W2) pairs [DISJOINT FOUND]
+                 W-W witness disjoint pair: W1={R1,R2} vs W2={R3,R4}
+
+  Valid Write-Favored config: N=7, NR=5, NW=4 (NW = min strict majority)
+[WRITE]   OK     key='log:seq' val='tx-101' -> v1 (C1) | W=['R1', 'R2', 'R3', 'R4'] (4/7) | seen=[R1:v0, R2:v0, R3:v0, R4:v0]
+[WRITE]   OK     key='log:seq' val='tx-102' -> v2 (C2) | W=['R4', 'R5', 'R6', 'R7'] (4/7) | seen=[R4:v1, R5:v0, R6:v0, R7:v0] | W-W overlap=['R4']
+[READ]    OK     key='log:seq' -> 'tx-102' (v2) (C3) | R=['R1', 'R2', 'R3', 'R5', 'R6'] (5/7) | seen=[R1:tx-101@v1, R2:tx-101@v1, R3:tx-101@v1, R5:tx-102@v2, R6:tx-102@v2] | R-W overlap=['R5', 'R6']
+[REPAIR]  Read-repair propagated 'tx-102' (v2) to ['R1', 'R2', 'R3']
+  ---------------------------------------
+  Node  Status     | log:seq            |
+  ---------------------------------------
+  R1    UP         | tx-102@v2(C2)      |
+  R2    UP         | tx-102@v2(C2)      |
+  R3    UP         | tx-102@v2(C2)      |
+  R4    UP         | tx-102@v2(C2)      |
+  R5    UP         | tx-102@v2(C2)      |
+  R6    UP         | tx-102@v2(C2)      |
+  R7    UP         | tx-102@v2(C2)      |
+  ---------------------------------------
+
+======================================================================================
+  PART 3: CRASH-TOLERANCE & AVAILABILITY SCENARIOS (CP BEHAVIOR)
+======================================================================================
+
+--- Scenario 4: Balanced (N=5, NR=3, NW=3) - Crash 2 vs Crash 3 Replicas -------------
+[WRITE]   OK     key='acct:42' val='500' -> v1 (C1) | W=['R1', 'R2', 'R3'] (3/5) | seen=[R1:v0, R2:v0, R3:v0]
+[CRASH]   R4 -> DOWN
+[CRASH]   R5 -> DOWN
+[WRITE]   OK     key='acct:42' val='750' -> v2 (C2) | W=['R1', 'R2', 'R3'] (3/5) | seen=[R1:v1, R2:v1, R3:v1] | W-W overlap=['R1', 'R2', 'R3']
+[READ]    OK     key='acct:42' -> '750' (v2) (C3) | R=['R1', 'R2', 'R3'] (3/5) | seen=[R1:750@v2, R2:750@v2, R3:750@v2] | R-W overlap=['R1', 'R2', 'R3']
+[CRASH]   R3 -> DOWN
+[WRITE]   ABORT  key='acct:42' val='999' (C2) | Insufficient reachable replicas: 2 UP < required quorum 3
+[READ]    ABORT  key='acct:42' (C3) | Insufficient reachable replicas: 2 UP < required quorum 3
+[RECOVER] R3 -> UP (data retained, may be lagging)
+[RECOVER] R4 -> UP (data retained, may be lagging)
+[RECOVER] R5 -> UP (data retained, may be lagging)
+[READ]    OK     key='acct:42' -> '750' (v2) (C3) | R=['R1', 'R4', 'R5'] (3/5) | seen=[R1:750@v2, R4:<empty>, R5:<empty>] | R-W overlap=['R1']
+[REPAIR]  Read-repair propagated '750' (v2) to ['R4', 'R5']
+  ---------------------------------------
+  Node  Status     | acct:42            |
+  ---------------------------------------
+  R1    UP         | 750@v2(C2)         |
+  R2    UP         | 750@v2(C2)         |
+  R3    UP         | 750@v2(C2)         |
+  R4    UP         | 750@v2(C2)         |
+  R5    UP         | 750@v2(C2)         |
+  ---------------------------------------
+
+--- Scenario 5: Crash-Tolerance Matrix Across N=5 Profiles (0..3 Crashes) ------------
+
+  Profile (NR,NW)       |  0 down   |  1 down   |  2 down   |  3 down   | MaxFT(R/W)
+  ----------------------------------------------------------------------------------
+  ROWA (1,5)            | R:OK W:OK | R:OK W:NO | R:OK W:NO | R:OK W:NO | 4/0
+  Read-Heavy (2,4)      | R:OK W:OK | R:OK W:OK | R:OK W:NO | R:OK W:NO | 3/1
+  Balanced (3,3)        | R:OK W:OK | R:OK W:OK | R:OK W:OK | R:NO W:NO | 2/2
+  Write-Favored (4,3)   | R:OK W:OK | R:OK W:OK | R:NO W:OK | R:NO W:NO | 1/2
+  Strict-All (5,5)      | R:OK W:OK | R:NO W:NO | R:NO W:NO | R:NO W:NO | 0/0
+  ----------------------------------------------------------------------------------
+  Takeaway: ROWA blocks writes on 1 crash; Read-Heavy reads survive 3 crashes.
+
+======================================================================================
+  PART 4: ANOMALY DEMOS WHEN GIFFORD INEQUALITIES ARE VIOLATED
+======================================================================================
+
+--- Scenario 6: Stale Read Violation (N=5, NR=2, NW=3; NR+NW=5 <= 5, NW=3 > 2.5) -----
+  [GUARD] enforce_quorum=True BLOCKED initialization of N=5, NR=2, NW=3.
+  Running with enforce_quorum=False to isolate Rule 1 failure (NW>N/2 passes):
+[WRITE]   OK     key='session' val='OLD' -> v1 (C1) | W=['R1', 'R2', 'R3'] (3/5) | seen=[R1:v0, R2:v0, R3:v0]
+[WRITE]   OK     key='session' val='NEW' -> v2 (C2) | W=['R3', 'R4', 'R5'] (3/5) | seen=[R3:v1, R4:v0, R5:v0] | W-W overlap=['R3']
+[READ]    STALE! key='session' -> 'OLD' (v1) [expected 'NEW' (v2)] (C3) | R=['R1', 'R2'] (2/5) | seen=[R1:OLD@v1, R2:OLD@v1] | R-W overlap=NONE
+  => Result: stale_read=True (R1,R2 missed v2 on R3,R4,R5!)
+  ---------------------------------------
+  Node  Status     | session            |
+  ---------------------------------------
+  R1    UP         | OLD@v1(C1)         |
+  R2    UP         | OLD@v1(C1)         |
+  R3    UP         | NEW@v2(C2)         |
+  R4    UP         | NEW@v2(C2)         |
+  R5    UP         | NEW@v2(C2)         |
+  ---------------------------------------
+
+--- Scenario 7: Write-Write Conflict / Split-Brain (N=4, NR=3, NW=2; NW=2 <= 2) ------
+  [GUARD] enforce_quorum=True BLOCKED initialization of N=4, NR=3, NW=2.
+  Running with enforce_quorum=False under network partition {R1,R2} | {R3,R4}:
+[WRITE]   OK     key='doc:1' val='v1-base' -> v1 (C0) | W=['R1', 'R3'] (2/4) | seen=[R1:v0, R3:v0]
+[PART]    Network partitions set -> R1:A, R2:A, R3:B, R4:B
+[WRITE]   OK     key='doc:1' val='v2-Alice' -> v2 (C1) | W=['R1', 'R2'] (2/4) | seen=[R1:v1, R2:v0] | W-W overlap=['R1']
+[WRITE]   OK     key='doc:1' val='v2-Bob' -> v2 (C2) | W=['R3', 'R4'] (2/4) | seen=[R3:v1, R4:v0] | W-W overlap=NONE [SPLIT-BRAIN RISK]
+[HEAL]    All network partitions healed -> DEFAULT
+[READ]    CONFL! key='doc:1' -> TIE ['v2-Alice', 'v2-Bob'] @v2 (C3) | R=['R1', 'R2', 'R3'] (3/4) | seen=[R1:v2-Alice@v2, R2:v2-Alice@v2, R3:v2-Bob@v2] | R-W overlap=['R3']
+  => Result: conflict_detected=True (two v2 values!)
+  ---------------------------------------
+  Node  Status     | doc:1              |
+  ---------------------------------------
+  R1    UP         | v2-Alice@v2(C1)    |
+  R2    UP         | v2-Alice@v2(C1)    |
+  R3    UP         | v2-Bob@v2(C2)      |
+  R4    UP         | v2-Bob@v2(C2)      |
+  ---------------------------------------
+
+======================================================================================
+  PART 5: QUORUM TRADE-OFF SUMMARY
+======================================================================================
+
+Config                   N NR NW  R+W>N  W>N/2  R-W W-W  FT(R/W) Status  Profile
+--------------------------------------------------------------------------------
+ROWA                     5  1  5  PASS   PASS     1   5  4/0     VALID   ROWA (Extreme Read-Heavy)
+Read-Heavy               5  2  4  PASS   PASS     1   3  3/1     VALID   Read-Heavy
+Balanced                 5  3  3  PASS   PASS     1   1  2/2     VALID   Balanced
+Write-Favored            5  4  3  PASS   PASS     2   1  1/2     VALID   Write-Favored
+Strict-All               5  5  5  PASS   PASS     5   5  0/0     VALID   Strict All (R=W=N)
+Write-Favored-7          7  5  4  PASS   PASS     2   1  2/3     VALID   Write-Favored
+Invalid-Stale            5  2  2  FAIL   FAIL     0   0  3/3     INVALID Invalid
+Invalid-Tie-NW           4  3  2  PASS   FAIL     1   0  1/2     INVALID Invalid
+
+Key Trade-offs:
+  1. Read vs Write Cost : Decreasing NR speeds up reads but forces higher NW
+                          to keep NR + NW > N (slowing writes & hurting W-FT).
+  2. Strict Majority    : Gifford Rule 2 bounds NW >= floor(N/2) + 1. Valid
+                          write-favored configs minimize NW and absorb higher NR.
+  3. Consistency vs Av. : When live replicas fall below NR or NW, the store
+                          aborts instead of serving stale data (CP over AP).
+  4. Read Repair        : Overlapping reads heal lagging replicas lazily
+                          without slowing the original write quorum.
+======================================================================================

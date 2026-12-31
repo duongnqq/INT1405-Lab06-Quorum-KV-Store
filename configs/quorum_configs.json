@@ -1,0 +1,98 @@
+[
+  {
+    "name": "balanced_3",
+    "description": "Minimal majority quorum cluster (3 nodes, balanced)",
+    "n": 3,
+    "nr": 2,
+    "nw": 2,
+    "expected_valid": true
+  },
+  {
+    "name": "balanced_5",
+    "description": "Classic balanced majority quorum (5 nodes)",
+    "n": 5,
+    "nr": 3,
+    "nw": 3,
+    "expected_valid": true
+  },
+  {
+    "name": "read_heavy_5",
+    "description": "Read-heavy quorum optimizing read latency and read availability",
+    "n": 5,
+    "nr": 2,
+    "nw": 4,
+    "expected_valid": true
+  },
+  {
+    "name": "rowa_5",
+    "description": "Read-One Write-All (ROWA), extreme read-heavy config",
+    "n": 5,
+    "nr": 1,
+    "nw": 5,
+    "expected_valid": true
+  },
+  {
+    "name": "write_favored_5",
+    "description": "Valid write-favored config (minimum strict majority NW=3, higher NR=4)",
+    "n": 5,
+    "nr": 4,
+    "nw": 3,
+    "expected_valid": true
+  },
+  {
+    "name": "write_favored_7",
+    "description": "Valid write-favored 7-node config (NW=4 tolerates 3 crashes, NR=5 tolerates 2)",
+    "n": 7,
+    "nr": 5,
+    "nw": 4,
+    "expected_valid": true
+  },
+  {
+    "name": "strict_all_5",
+    "description": "Write-All Read-All (maximum overlap, zero fault tolerance)",
+    "n": 5,
+    "nr": 5,
+    "nw": 5,
+    "expected_valid": true
+  },
+  {
+    "name": "invalid_stale_5",
+    "description": "Violates both rules; allows stale reads and write-write conflicts",
+    "n": 5,
+    "nr": 2,
+    "nw": 2,
+    "expected_valid": false
+  },
+  {
+    "name": "invalid_rw_only_5",
+    "description": "Satisfies NW > N/2, but fails NR + NW > N (stale read risk)",
+    "n": 5,
+    "nr": 2,
+    "nw": 3,
+    "expected_valid": false
+  },
+  {
+    "name": "invalid_even_boundary_4",
+    "description": "Exact tie boundary: NR+NW=5>4 passes, but NW=2 is NOT strictly > 4/2",
+    "n": 4,
+    "nr": 3,
+    "nw": 2,
+    "expected_valid": false
+  },
+  {
+    "name": "invalid_write_heavy_5",
+    "description": "Unsafe write-heavy config: NR+NW=6>5 passes, but NW=2 fails NW > 2.5",
+    "n": 5,
+    "nr": 4,
+    "nw": 2,
+    "expected_valid": false
+  },
+  {
+    "name": "invalid_extreme_write_5",
+    "description": "Write-One Read-All (unsafe): allows concurrent split-brain writes",
+    "n": 5,
+    "nr": 5,
+    "nw": 1,
+    "expected_valid": false
+  }
+]
