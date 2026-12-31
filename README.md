@@ -53,8 +53,13 @@ Trong mô hình nhân bản đồng thuận theo phiếu bầu của **Gifford (
 | **Invalid (Tie, $N=4$)** | 3 | 2 | $\ge 1$ | 0 | 1 | 2 | Thỏa quy tắc 1 nhưng vi phạm quy tắc 2: split-brain khi phân vùng mạng |
 
 - **Đọc vs. Ghi:** Giảm $N_R$ giúp đọc nhanh và chịu lỗi cao hơn, nhưng buộc tăng $N_W$ để giữ $N_R + N_W > N$, khiến ghi chậm và dễ bị gián đoạn khi node lỗi.
+- **Đối chiếu trực tiếp Slide 38 ($N = 5$ replicas):**
+  - *Read-Heavy (Fast Reads)*: `NR = 1, NW = 5` (trong mã nguồn là `rowa_5`; ngoài ra bài còn kiểm thử thêm cấu hình nhẹ hơn `read_heavy_5` với `NR = 2, NW = 4`).
+  - *Balanced Majority Quorum*: `NR = 3, NW = 3` (`balanced_5` — chịu tối đa 2 node crash).
+  - *INVALID Configuration*: `NR = 2, NW = 2` (`invalid_stale_5` — vi phạm Quy tắc 1 như Slide 38 nhấn mạnh và về mặt toán học đồng thời vi phạm Quy tắc 2 do $2 \le 2.5$). Ngoài ra, **Scenario 6** trong trace dùng `NR = 2, NW = 3` để cô lập riêng vi phạm Quy tắc 1 (`NW = 3 > 2.5` vẫn đạt).
 - **Giới hạn của cấu hình Write-Heavy:** Trong Gifford, không thể hạ $N_W \le N/2$ (ví dụ $N=5, N_R=4, N_W=2$ hoặc $N=5, N_R=5, N_W=1$ đều bị từ chối). Cấu hình tối ưu ghi hợp lệ nhỏ nhất luôn có $N_W = \lfloor N/2 \rfloor + 1$ (như `N=5, NR=4, NW=3` hoặc `N=7, NR=5, NW=4`).
-- **Nhất quán vs. Sẵn sàng (CP over AP):** Khi số node hoạt động giảm dưới $N_R$ hoặc $N_W$, hệ thống chủ động **từ chối (ABORT)** thay vì trả về dữ liệu cũ.
+- **Nhất quán vs. Sẵn sàng (CAP & PACELC — Slides 04 & 26):** Theo **PACELC**, khi có phân vùng mạng (**P**) phải chọn **A** (Availability) hoặc **C** (Consistency); ngược lại (**E**) phải chọn **L** (Latency) hoặc **C**. Trong bài lab này, khi số node sống dưới $N_R$ hoặc $N_W$, hệ thống chủ động **từ chối (ABORT)** thay vì trả dữ liệu cũ (hành vi ưu tiên **C**). Đối chiếu hệ thống thực tế trên Slide 26: **Spanner** = `PC/EC`, **Cassandra** = `PA/EL` (có thể điều chỉnh), **MongoDB** = `PC/EC`.
+- **Liên hệ hệ thống thực tế (Slide 40):** **Apache Cassandra** cho phép chọn mức nhất quán điều chỉnh được (*Tunable Consistency*: `ONE`, `QUORUM`, `ALL`, `LOCAL_QUORUM`), trong đó `Read = QUORUM` và `Write = QUORUM` bảo đảm giao nhau mạnh theo quy tắc Gifford. **Google Chubby** dùng đồng thuận Paxos trên cụm **5 replicas** (cùng quy mô `N = 5` trong bài lab).
 - **Read Repair:** Khi thao tác đọc phát hiện bản sao trong quorum bị tụt phiên bản, hệ thống tự sửa lỗi lười (lazy repair) để các bản sao bắt kịp mà không làm chậm đường ghi.
 
 ---
@@ -154,6 +159,10 @@ cd INT1405-Lab06-Quorum-KV-Store
 
 ### 7. Tài liệu tham khảo
 
-- Gifford, D. K. (1979). *Weighted Voting for Replicated Data*. Proceedings of the 7th ACM Symposium on Operating Systems Principles (SOSP).
-- Tanenbaum, A. S., & van Steen, M. *Distributed Systems: Principles and Paradigms* — Consistency and Replication (Quorum-Based Protocols).
-- Kleppmann, M. *Designing Data-Intensive Applications* — Chapter 5: Replication (Quorums for Reading and Writing).
+- Lê Hà Thanh (2026–2027). *INT1405 — Distributed Systems, Lecture 06: Consistency and Replication*. Khoa CNTT 2, PTITHCM.
+- Tanenbaum, A. S., & van Steen, M. *Distributed Systems: Principles and Paradigms* (2nd Edition), Chapter 7 (Sections 7.1–7.5).
+- Gifford, D. K. (1979). *Weighted Voting for Replicated Data*. Proceedings of SOSP '79, 150–162.
+- Abadi, D. J. (2012). *Consistency Tradeoffs in Modern Distributed Database System Design: CAP is Only Part of the Story*. Computer, 45(2), 37–42. *(PACELC Theorem)*
+- DeCandia, G., Hastorun, D., Jampani, M., et al. (2007). *Dynamo: Amazon's Highly Available Key-Value Store*. Proceedings of SOSP '07, 205–220.
+- Lakshman, A., & Malik, P. (2010). *Cassandra: A Decentralized Structured Storage System*. ACM SIGOPS Operating Systems Review, 44(2), 35–40.
+- Kleppmann, M. *Designing Data-Intensive Applications* — Chapter 5: Replication (Quorums for Reading and Writing). *(tài liệu đọc thêm)*
