@@ -135,13 +135,20 @@ cd INT1405-Lab06-Quorum-KV-Store
 
 ### 6. Ảnh chụp màn hình minh chứng (Screenshots)
 
-*(Đang chờ tích hợp ảnh chụp màn hình chạy thực tế trên terminal của sinh viên vào thư mục `screenshots/`.)*
+#### 6.1. Kiểm chứng bất đẳng thức Gifford & ma trận hợp lệ (`N = 5`)
+![Validation](screenshots/01_validation.png)
 
-Các ảnh dự kiến tích hợp:
-1. `screenshots/01_validation.png` — Kết quả `python run_scenarios.py --section validation` và CLI `quorum_validator.py`.
-2. `screenshots/02_valid_and_crash.png` — Kết quả `python run_scenarios.py --section valid` và `--section crash`.
-3. `screenshots/03_anomalies_summary.png` — Kết quả `python run_scenarios.py --section anomalies` và `--section summary`.
-4. `screenshots/04_unit_tests.png` — Kết quả `python -m unittest discover -s tests -v`.
+#### 6.2. Kịch bản cấu hình hợp lệ: Balanced, Read-Heavy, ROWA & Write-Favored (`N = 7`)
+![Valid Scenarios](screenshots/02_valid_scenarios.png)
+
+#### 6.3. Kịch bản chịu lỗi crash & ma trận sẵn sàng (`0..3 node down`)
+![Crash Tolerance](screenshots/03_crash_tolerance.png)
+
+#### 6.4. Vi phạm quy tắc (Stale Read, Split-Brain) & bảng tổng kết trade-offs
+![Anomalies and Summary](screenshots/04_anomalies_summary.png)
+
+#### 6.5. Kết quả bộ kiểm thử tự động (`12/12 unit tests — OK`)
+![Unit Tests](screenshots/05_unit_tests.png)
 
 ---
 
